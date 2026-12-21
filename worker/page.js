@@ -67,6 +67,8 @@ export default /* html */ `<!doctype html>
   .sub { font-size: 13px; color: var(--muted); }
   .done { text-align: center; }
   .done a.btn { text-decoration: none; }
+  .pw-row { display: flex; gap: 8px; align-items: center; }
+  .pw-row input { flex: 1; min-width: 0; }
   .footer { text-align: center; margin-top: 24px; }
   .link { border: 0; background: none; color: var(--muted); font: inherit; text-decoration: underline; cursor: pointer; padding: 4px; }
   [hidden] { display: none !important; }
@@ -79,7 +81,10 @@ export default /* html */ `<!doctype html>
   <form class="card" id="pw-card" hidden>
     <div class="field">
       <label for="pw">Password</label>
-      <input type="password" id="pw" autocomplete="current-password" required>
+      <div class="pw-row">
+        <input type="password" id="pw" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+        <button type="button" class="link" id="pw-show">Show</button>
+      </div>
       <p class="hint">Saved on this device after the first time.</p>
     </div>
     <button class="btn primary" type="submit">Unlock</button>
@@ -158,9 +163,15 @@ function askPassword(message) {
   $("pw").focus();
 }
 
+$("pw-show").addEventListener("click", () => {
+  const hidden = $("pw").type === "password";
+  $("pw").type = hidden ? "text" : "password";
+  $("pw-show").textContent = hidden ? "Hide" : "Show";
+});
+
 $("pw-card").addEventListener("submit", (e) => {
   e.preventDefault();
-  password = $("pw").value;
+  password = $("pw").value.trim();
   try { localStorage.setItem(PW_KEY, password); } catch {}
   $("pw-card").hidden = true;
   setStatus("");

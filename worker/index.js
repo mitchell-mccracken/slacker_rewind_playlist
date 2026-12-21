@@ -114,14 +114,16 @@ const MIN_PASSWORD_LENGTH = 12;
 async function checkAccess(request, env) {
   if (env.ALLOW_UNPROTECTED === "true") return null; // local dev only (.dev.vars)
 
-  const usePassword = Boolean(env.APP_PASSWORD);
+  // Trim, so a newline or space picked up when the secret was pasted or piped in doesn't break it.
+  const appPassword = (env.APP_PASSWORD ?? "").trim();
+  const usePassword = Boolean(appPassword);
   const useAccess = Boolean(env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD);
   if (!usePassword && !useAccess) {
     return new Response("Not set up yet: set a password with `npx wrangler secret put APP_PASSWORD` (see README).", {
       status: 503,
     });
   }
-  if (usePassword && env.APP_PASSWORD.length < MIN_PASSWORD_LENGTH) {
+  if (usePassword && appPassword.length < MIN_PASSWORD_LENGTH) {
     return new Response(`APP_PASSWORD is too short; use at least ${MIN_PASSWORD_LENGTH} characters.`, { status: 503 });
   }
 
@@ -132,8 +134,8 @@ async function checkAccess(request, env) {
 
   // The page itself holds no secrets; it asks for the password and sends it with each /api call.
   if (usePassword && new URL(request.url).pathname.startsWith("/api/")) {
-    const given = request.headers.get("X-App-Password") ?? "";
-    if (!(await sameText(given, env.APP_PASSWORD))) {
+    const given = (request.headers.get("X-App-Password") ?? "").trim();
+    if (!(await sameText(given, appPassword))) {
       if (given) await new Promise((r) => setTimeout(r, 1000)); // slow down guessing
       return json({ error: given ? "Wrong password" : "Password needed", needPassword: true }, 401);
     }

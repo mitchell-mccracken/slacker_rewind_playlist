@@ -1,0 +1,21 @@
+{
+  "name": "spotify-helper",
+  "private": true,
+  "type": "module",
+  "description": "Turn a WYEP show's playlist (or any list of songs) into a Spotify playlist",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "start": "node main.js",
+    "check": "node main.js --dry-run",
+    "wyep": "node wyep.js",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "push-token": "wrangler kv key put --binding=TOKENS spotify-token --path=.spotify-token.json --remote",
+    "push-token:local": "wrangler kv key put --binding=TOKENS spotify-token --path=.spotify-token.json --local"
+  },
+  "devDependencies": {
+    "wrangler": "4.176.1"
+  }
+}

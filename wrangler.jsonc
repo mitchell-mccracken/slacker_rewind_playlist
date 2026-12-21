@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "spotify-helper",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // Holds the Spotify login. Wrangler creates the namespace on the first deploy.
+  "kv_namespaces": [{ "binding": "TOKENS" }],
+  "vars": {
+    // From Cloudflare Zero Trust after you turn on Access (see README). Leave empty until then:
+    // the Worker refuses every request while these are empty.
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": ""
+  }
+  // Secrets (not in this file): npx wrangler secret put CLIENT_ID / CLIENT_SECRET
+}

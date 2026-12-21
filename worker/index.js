@@ -8,7 +8,11 @@
 //   POST /api/playlist     { name, uris } -> { url, isNew }
 //
 // Searching is split into small batches because the Workers free plan allows 50 outside requests per call.
-// Every request must come through Cloudflare Access (see README), unless ALLOW_UNPROTECTED=true for local dev.
+//
+// Protection (see README); every one that's configured must pass:
+//   APP_PASSWORD (secret)                 -> /api/* needs an X-App-Password header with it
+//   ACCESS_TEAM_DOMAIN + ACCESS_AUD       -> every request needs a valid Cloudflare Access sign-in
+// With neither configured, the Worker refuses everything. ALLOW_UNPROTECTED=true skips all checks (local dev only).
 
 import { createSpotify, NotLoggedInError } from "../lib/spotify.js";
 import { getShows, getShowSongs } from "../lib/wyep.js";
@@ -101,20 +105,51 @@ function spotifyFor(env) {
   });
 }
 
-// ---------- Cloudflare Access ----------
+// ---------- Password + optional Cloudflare Access ----------
 // Access puts a signed token (JWT) in the Cf-Access-Jwt-Assertion header. We check its signature,
 // audience and expiry, so the Worker stays locked even if someone reaches it without going through Access.
 
+const MIN_PASSWORD_LENGTH = 12;
+
 async function checkAccess(request, env) {
   if (env.ALLOW_UNPROTECTED === "true") return null; // local dev only (.dev.vars)
-  if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) {
-    return new Response("Not set up yet: turn on Cloudflare Access and set ACCESS_TEAM_DOMAIN and ACCESS_AUD (see README).", {
+
+  const usePassword = Boolean(env.APP_PASSWORD);
+  const useAccess = Boolean(env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD);
+  if (!usePassword && !useAccess) {
+    return new Response("Not set up yet: set a password with `npx wrangler secret put APP_PASSWORD` (see README).", {
       status: 503,
     });
   }
-  const token = request.headers.get("Cf-Access-Jwt-Assertion");
-  if (token && (await verifyAccessJwt(token, env))) return null;
-  return new Response("Forbidden", { status: 403 });
+  if (usePassword && env.APP_PASSWORD.length < MIN_PASSWORD_LENGTH) {
+    return new Response(`APP_PASSWORD is too short; use at least ${MIN_PASSWORD_LENGTH} characters.`, { status: 503 });
+  }
+
+  if (useAccess) {
+    const token = request.headers.get("Cf-Access-Jwt-Assertion");
+    if (!token || !(await verifyAccessJwt(token, env))) return new Response("Forbidden", { status: 403 });
+  }
+
+  // The page itself holds no secrets; it asks for the password and sends it with each /api call.
+  if (usePassword && new URL(request.url).pathname.startsWith("/api/")) {
+    const given = request.headers.get("X-App-Password") ?? "";
+    if (!(await sameText(given, env.APP_PASSWORD))) {
+      if (given) await new Promise((r) => setTimeout(r, 1000)); // slow down guessing
+      return json({ error: given ? "Wrong password" : "Password needed", needPassword: true }, 401);
+    }
+  }
+  return null;
+}
+
+// Compares two strings in constant time (by hashing first), so response timing doesn't leak the password.
+async function sameText(a, b) {
+  const enc = new TextEncoder();
+  const [ha, hb] = await Promise.all([a, b].map((s) => crypto.subtle.digest("SHA-256", enc.encode(s))));
+  const x = new Uint8Array(ha);
+  const y = new Uint8Array(hb);
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
+  return diff === 0;
 }
 
 let accessKeys;

@@ -52,7 +52,7 @@ You can write these by hand for any list of songs. `album` is optional.
 
 ## Phone version (Cloudflare Worker)
 
-A page you can open on your phone: pick a date and show (or paste a list of songs), tap **Make playlist**, and get a link that opens in the Spotify app. It runs on Cloudflare's free plan, and Cloudflare Access puts an email login in front of it so only you can use it.
+A page you can open on your phone: pick a date and show (or paste a list of songs), tap **Make playlist**, and get a link that opens in the Spotify app. It runs on Cloudflare's free plan and is protected by a password only you know.
 
 The Worker never does the Spotify browser login itself. It uses the login you already made on your computer, which you copy to Cloudflare with `npm run push-token`.
 
@@ -78,15 +78,22 @@ You need a Cloudflare account and a Spotify login on this computer (run `node ma
    ```bash
    npm run push-token
    ```
-5. Turn on Cloudflare Access:
-   1. In the Cloudflare dashboard, go to **Workers & Pages → spotify-helper → Settings → Domains & Routes**, and turn on **Cloudflare Access** for the `workers.dev` address. When it asks, set it so only your email address can get in.
-   2. Open **Zero Trust → Access → Applications → spotify-helper** and copy the **Application Audience (AUD) Tag**.
-   3. Find your team domain under **Zero Trust → Settings**. It looks like `yourteam.cloudflareaccess.com`.
-   4. Put both in `wrangler.jsonc` under `vars` (`ACCESS_AUD` and `ACCESS_TEAM_DOMAIN`), then deploy again:
-      ```bash
-      npm run deploy
-      ```
-6. Open the address on your phone. Sign in with the code Cloudflare emails you, then use **Share → Add to Home Screen** to get an app icon.
+5. Set the page's password. Use something long and random; you'll only type it once per device. To generate one:
+   ```bash
+   openssl rand -base64 18
+   ```
+   Then paste it when asked:
+   ```bash
+   npx wrangler secret put APP_PASSWORD
+   ```
+   It must be at least 12 characters, or the Worker refuses to run. Secrets take effect right away; no redeploy is needed.
+6. Open the address on your phone, enter the password, then use **Share → Add to Home Screen** to get an app icon.
+
+To change the password later, run `npx wrangler secret put APP_PASSWORD` again. Each device will ask for the new one.
+
+#### Optional: Cloudflare Access
+
+For stronger protection, you can also put Cloudflare Access (an email login) in front of the Worker. Create a self-hosted Access application for the Worker's `workers.dev` address in **Zero Trust → Access → Applications**, allow only your email, and put its **AUD tag** and your **team domain** (`yourteam.cloudflareaccess.com`) in `wrangler.jsonc` as `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN`, then `npm run deploy`. When both are set, the Worker requires Access *and* the password.
 
 ### Updating
 
@@ -94,7 +101,7 @@ After changing code, run `npm run deploy`. If the phone page says you're not log
 
 ### Local testing
 
-Create `.dev.vars` (it's git-ignored) with your Spotify keys and `ALLOW_UNPROTECTED=true`, which turns off the Access check locally:
+Create `.dev.vars` (it's git-ignored) with your Spotify keys and `ALLOW_UNPROTECTED=true`, which turns off the password check locally:
 
 ```
 CLIENT_ID=...
@@ -118,14 +125,16 @@ and open http://127.0.0.1:8787. Never set `ALLOW_UNPROTECTED` on the deployed Wo
 | `lib/wyep.js` | Gets WYEP show playlists |
 | `lib/spotify.js` | Spotify search, login refresh, playlist create/update |
 | `wyep.js`, `main.js` | Command-line tools |
-| `worker/index.js` | Cloudflare Worker: API routes and the Access check |
+| `worker/index.js` | Cloudflare Worker: API routes, password and Access checks |
 | `worker/page.js` | The phone page |
 
 ## Troubleshooting
 
 - **Invalid redirect URI**: the URI in the Spotify dashboard must match exactly, using `127.0.0.1` and not `localhost`.
 - **403 from Spotify**: the app owner needs Premium, or your account isn't under User Management.
-- **"Forbidden" on the phone page**: you're not signed in through Cloudflare Access, or `ACCESS_AUD`/`ACCESS_TEAM_DOMAIN` don't match the Access application.
+- **"Not set up yet" on the phone page**: set `APP_PASSWORD` (deploy step 5).
+- **Password keeps being asked for**: the password changed, or the browser isn't allowing the page to save it (for example, private browsing).
+- **"Forbidden" on the phone page**: only if you set up Cloudflare Access. You're not signed in through Access, or `ACCESS_AUD`/`ACCESS_TEAM_DOMAIN` don't match the Access application.
 - **Login problems**: run `node main.js --login`, then `npm run push-token`.
 
 WYEP playlists come from an unofficial NPR widget API, which could change without notice.

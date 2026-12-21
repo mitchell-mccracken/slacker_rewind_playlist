@@ -67,12 +67,23 @@ export default /* html */ `<!doctype html>
   .sub { font-size: 13px; color: var(--muted); }
   .done { text-align: center; }
   .done a.btn { text-decoration: none; }
+  .footer { text-align: center; margin-top: 24px; }
+  .link { border: 0; background: none; color: var(--muted); font: inherit; text-decoration: underline; cursor: pointer; padding: 4px; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
   <h1>Playlist Maker</h1>
+
+  <form class="card" id="pw-card" hidden>
+    <div class="field">
+      <label for="pw">Password</label>
+      <input type="password" id="pw" autocomplete="current-password" required>
+      <p class="hint">Saved on this device after the first time.</p>
+    </div>
+    <button class="btn primary" type="submit">Unlock</button>
+  </form>
 
   <div class="tabs" role="tablist">
     <button role="tab" aria-selected="true" data-tab="wyep">WYEP show</button>
@@ -109,6 +120,8 @@ export default /* html */ `<!doctype html>
   </section>
 
   <section class="card" id="list-card" hidden><ol id="list"></ol></section>
+
+  <p class="hint footer"><button type="button" class="link" id="forget">Forget password on this device</button></p>
 </main>
 
 <script>
@@ -133,11 +146,44 @@ function setBusy(on) {
   for (const id of ["load", "use-paste", "make"]) $(id).disabled = on;
 }
 
+// Password, remembered on this device (if the browser allows storage).
+const PW_KEY = "playlist-maker-password";
+let password = "";
+try { password = localStorage.getItem(PW_KEY) || ""; } catch {}
+
+function askPassword(message) {
+  $("pw-card").hidden = false;
+  $("pw").value = "";
+  if (message) setStatus(message, true);
+  $("pw").focus();
+}
+
+$("pw-card").addEventListener("submit", (e) => {
+  e.preventDefault();
+  password = $("pw").value;
+  try { localStorage.setItem(PW_KEY, password); } catch {}
+  $("pw-card").hidden = true;
+  setStatus("");
+  loadShows();
+});
+
+$("forget").addEventListener("click", () => {
+  password = "";
+  try { localStorage.removeItem(PW_KEY); } catch {}
+  askPassword("");
+});
+
 async function api(path, body) {
-  const res = await fetch(path, body
-    ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
-    : undefined);
-  const data = await res.json().catch(() => ({ error: res.status === 403 ? "Not signed in. Reload the page." : "Unexpected response" }));
+  const headers = { "X-App-Password": password };
+  if (body) headers["Content-Type"] = "application/json";
+  const res = await fetch(path, body ? { method: "POST", headers, body: JSON.stringify(body) } : { headers });
+  const data = await res.json().catch(() => ({ error: "Unexpected response (" + res.status + ")" }));
+  if (res.status === 401 && data.needPassword) {
+    password = "";
+    try { localStorage.removeItem(PW_KEY); } catch {}
+    askPassword(data.error + ".");
+    throw new Error(data.error + ".");
+  }
   if (!res.ok) throw new Error(data.error || res.statusText);
   return data;
 }
@@ -247,10 +293,14 @@ $("make").addEventListener("click", async () => {
 });
 
 // Start
+function loadShows() {
+  api("/api/shows").then((names) => {
+    $("show").replaceChildren(...names.map((n) => new Option(n, n, false, n === "Slacker Rewind")));
+  }).catch((e) => setStatus(e.message, true));
+}
+
 $("date").value = lastFriday();
-api("/api/shows").then((names) => {
-  $("show").replaceChildren(...names.map((n) => new Option(n, n, false, n === "Slacker Rewind")));
-}).catch((e) => setStatus(e.message, true));
+loadShows(); // asks for the password if it's needed
 </script>
 </body>
 </html>`;

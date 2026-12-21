@@ -2,6 +2,7 @@
 //
 // Routes
 //   GET  /                 the page
+//   GET  /apple-touch-icon.png   Home Screen icon (no password needed)
 //   GET  /api/shows        WYEP show names
 //   GET  /api/songs        ?date=YYYY-MM-DD&show=Name -> { show, date, songs }
 //   POST /api/search       { songs: [...] } (max 5) -> { results: [{ song, artist, match }] }
@@ -17,6 +18,9 @@
 import { createSpotify, NotLoggedInError } from "../lib/spotify.js";
 import { getShows, getShowSongs } from "../lib/wyep.js";
 import PAGE from "./page.js";
+import ICON_BASE64 from "./icon.js";
+
+const ICON_PNG = Uint8Array.from(atob(ICON_BASE64), (c) => c.charCodeAt(0));
 
 const MAX_SEARCH_BATCH = 5; // up to 5 Spotify searches per song -> 25 requests per call
 const TOKEN_KEY = "spotify-token";
@@ -49,6 +53,14 @@ export default {
               "Content-Security-Policy":
                 "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:",
             },
+          });
+
+        // Home Screen icon (iPhone) and browser tab icon
+        case "GET /apple-touch-icon.png":
+        case "GET /apple-touch-icon-precomposed.png":
+        case "GET /favicon.ico":
+          return new Response(ICON_PNG, {
+            headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" },
           });
 
         case "GET /api/shows":

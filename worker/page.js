@@ -7,7 +7,13 @@ export default /* html */ `<!doctype html>
 <meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#16171a" media="(prefers-color-scheme: dark)">
 <title>Playlist Maker</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%231a8a4a'/%3E%3Ccircle cx='16' cy='16' r='4' fill='white'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<!-- Home Screen: name under the icon, and open full-screen without Safari's address bar -->
+<meta name="apple-mobile-web-app-title" content="Playlists">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
   :root {
     --bg: #f6f5f1; --surface: #ffffff; --text: #1d1d1b; --muted: #6b6a66; --line: #e3e1da;
@@ -41,6 +47,15 @@ export default /* html */ `<!doctype html>
   input, select, textarea {
     width: 100%; font: inherit; color: var(--text); background: var(--bg);
     border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px;
+  }
+  input, select { display: block; min-width: 0; height: 48px; }
+  /* iPhone Safari draws date pickers and dropdowns its own way (wider, taller, centered); turn that off. */
+  input[type="date"], select { -webkit-appearance: none; appearance: none; text-align: left; }
+  input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
+  select {
+    padding-right: 36px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 14px center;
   }
   textarea { min-height: 160px; resize: vertical; }
   input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
@@ -96,10 +111,8 @@ export default /* html */ `<!doctype html>
   </div>
 
   <section class="card" id="tab-wyep">
-    <div class="row">
-      <div class="field"><label for="date">Date</label><input type="date" id="date"></div>
-      <div class="field"><label for="show">Show</label><select id="show"><option>Slacker Rewind</option></select></div>
-    </div>
+    <div class="field"><label for="date">Date</label><input type="date" id="date"></div>
+    <div class="field"><label for="show">Show</label><select id="show"><option>Slacker Rewind</option></select></div>
     <button class="btn" id="load">Load songs</button>
   </section>
 
